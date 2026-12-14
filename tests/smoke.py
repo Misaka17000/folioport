@@ -30,7 +30,7 @@ def account():
     return record
 
 
-class SyncTest(unittest.TestCase):
+class APIBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         address = compose("port", "api", "80")
@@ -60,6 +60,8 @@ class SyncTest(unittest.TestCase):
         finally:
             conn.close()
 
+
+class SyncTest(APIBase):
     def test_api_contract(self):
         data, headers = self.api("GET", "/itemTypes")
         self.assertIn("book", [entry["itemType"] for entry in data])
@@ -71,7 +73,7 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(gzipped["version"], VERSION)
         self.api("GET", "/keys/current", status=(400, 403))
         self.api("GET", "/keys/current?key=example", status=(400,))
-        self.api("GET", "/users/1/items/ABCDEFGH/file", status=(404,))
+        self.api("GET", "/local/download", status=(403,))
         self.api("GET", "/.env", status=(404,))
 
     def test_collection_membership(self):

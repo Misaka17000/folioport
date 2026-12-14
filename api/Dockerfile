@@ -12,9 +12,19 @@ WORKDIR /build
 ADD .build/dataserver.tar ./
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --prefer-dist --no-dev --no-plugins --no-scripts --no-interaction --no-progress
 
+WORKDIR /notes
+COPY api/notes/composer.* ./
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --prefer-dist --no-dev --no-plugins --no-scripts --no-interaction --no-progress
+
 FROM runtime
 WORKDIR /opt/folioport/server
 COPY --from=dependencies /build/ ./
+COPY --from=dependencies /notes/ /opt/folioport/notes/
+COPY api/adapt.php api/LocalFiles.php api/LocalNotes.php api/NoteStyle.php api/LocalFullText.php /opt/folioport/
+COPY api/transfer.php ./htdocs/transfer.php
+RUN php -d short_open_tag=1 /opt/folioport/adapt.php \
+ && mkdir -p /var/lib/folioport && chown www-data:www-data /var/lib/folioport \
+ && for src in model/Storage.inc.php controllers/ItemsController.php model/FullText.inc.php model/Notes.inc.php; do php -d short_open_tag=1 -l "$src" || exit 1; done
 ADD .build/zend.tar /opt/folioport/zf/
 ADD .build/schema.tar ./htdocs/zotero-schema/
 COPY .build/version /opt/folioport/schema-version
@@ -25,5 +35,5 @@ COPY api/bootstrap.php api/account.php /opt/folioport/
 COPY api/login.php ./htdocs/login.php
 RUN mkdir -p tmp/cache && chown -R www-data:www-data tmp \
  && gzip -kn htdocs/zotero-schema/schema.json \
- && for src in /opt/folioport/*.php htdocs/login.php include/config/config.inc.php include/config/dbconnect.inc.php; do php -l "$src" || exit 1; done
+ && for src in /opt/folioport/*.php htdocs/login.php htdocs/transfer.php include/config/config.inc.php include/config/dbconnect.inc.php; do php -l "$src" || exit 1; done
 CMD ["sh", "-ec", "php /opt/folioport/bootstrap.php && exec apache2-foreground"]

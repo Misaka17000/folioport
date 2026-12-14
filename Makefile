@@ -1,4 +1,4 @@
-.PHONY: init prepare check up down test smoke logs upstream migrate-login
+.PHONY: init prepare check up down test smoke logs upstream migrate-login migrate-storage
 
 init:
 	python3 tools/init.py
@@ -20,9 +20,11 @@ down:
 
 test: up
 	python3 tests/smoke.py
+	python3 tests/content.py
 
 smoke:
 	python3 tests/smoke.py
+	python3 tests/content.py
 
 logs:
 	docker compose logs --tail=50
@@ -33,3 +35,6 @@ upstream:
 # For a running FolioPort database initialized before browser login was added.
 migrate-login:
 	docker compose exec -T db sh -ec 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -uroot' < db/login.sql
+
+migrate-storage:
+	docker compose exec -T db sh -ec 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -uroot' < db/storage.sql

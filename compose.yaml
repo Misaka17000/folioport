@@ -15,6 +15,7 @@ services:
       - mysql:/var/lib/mysql
       - ./db/bootstrap.sql:/docker-entrypoint-initdb.d/10-folioport.sql:ro
       - ./db/login.sql:/docker-entrypoint-initdb.d/20-login.sql:ro
+      - ./db/storage.sql:/docker-entrypoint-initdb.d/30-storage.sql:ro
       - ./.build/sql:/upstream:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -ufolio -Ne 'SELECT ready FROM fp_master.fp_bootstrap' | grep -qx 1"]
@@ -31,6 +32,8 @@ services:
       timeout: 3s
   api:
     networks: [default, ingress]
+    volumes:
+      - objects:/var/lib/folioport
     build:
       context: .
       dockerfile: api/Dockerfile
@@ -53,6 +56,7 @@ services:
       timeout: 4s
 volumes:
   mysql:
+  objects:
 networks:
   # Keep both networks explicit, including when Compose runs without Make.
   ingress:

@@ -1,0 +1,5 @@
+{
+  "name": "folioport/notes",
+  "require": {"symfony/html-sanitizer": "^8.1"},
+  "config": {"platform": {"php": "8.4.28"}, "allow-plugins": false}
+}

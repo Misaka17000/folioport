@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 jobs:
-  metadata:
+  sync:
     strategy:
       matrix:
         compose: [compose.yaml, "compose.yaml:compose.loopback.yaml"]
@@ -19,9 +19,17 @@ jobs:
       - run: make test
       - name: Verify second boot against the same database
         run: |
+          digest() {
+            docker compose exec -T api sh -ec 'find /var/lib/folioport -type f -exec sha256sum {} + | sort'
+          }
+          digest > "$RUNNER_TEMP/before.txt"
+          test -s "$RUNNER_TEMP/before.txt"
           make down
           make up
+          digest > "$RUNNER_TEMP/after.txt"
+          cmp "$RUNNER_TEMP/before.txt" "$RUNNER_TEMP/after.txt"
           make migrate-login
+          make migrate-storage
           make smoke
       - if: always()
         run: docker compose down

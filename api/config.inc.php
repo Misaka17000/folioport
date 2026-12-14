@@ -21,3 +21,7 @@ Z_CONFIG::$REDIS_HOSTS = array_fill_keys(
     array_keys(Z_CONFIG::$REDIS_HOSTS), ['host' => 'redis:6379']
 );
 unset($base, $secret);
+
+require_once '/opt/folioport/LocalFiles.php';
+require_once '/opt/folioport/LocalNotes.php';
+require_once '/opt/folioport/LocalFullText.php';
