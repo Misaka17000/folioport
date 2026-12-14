@@ -1,0 +1,6 @@
+**
+!api/
+!api/**
+!.build/
+!.build/*.tar
+!.build/version

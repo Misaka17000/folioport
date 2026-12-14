@@ -1,0 +1,21 @@
+name: Local API
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: make test
+      - name: Verify second boot against the same database
+        run: |
+          make down
+          docker compose up --wait -d
+          make smoke
+      - if: always()
+        run: docker compose down

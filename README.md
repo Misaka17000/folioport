@@ -1,0 +1,64 @@
+# FolioPort
+
+A local development server for personal research libraries. FolioPort runs a pinned
+upstream data server and exercises the Zotero Web API v3 against real MySQL and Redis
+containers. It has an independent deployment, account bootstrap and test suite.
+
+[中文说明](README.zh-CN.md) · [架构与实施计划](docs/architecture.md) · [迁移与回滚](docs/migration.md) · [Security](SECURITY.md)
+
+**Early development. Use disposable libraries only.** This build verifies metadata sync.
+It does not support PDF storage, note HTML cleaning, desktop sign-in or production migration.
+Do not connect a working library or reuse a live database volume.
+
+## Try it locally
+
+On Linux with Docker Engine, Docker Compose v2 or later, Git, GNU Make and Python 3.10+,
+run the following from the root of a fresh clone. The initial build needs internet access.
+
+```sh
+make test
+curl -fsS http://127.0.0.1:18791/itemTypes
+```
+
+The only published socket is the loopback API. Change `FP_PORT` in the generated
+`.env` if necessary and rerun `make up`. Keep that file with the database, outside Git.
+The API builds its own links from the same port setting.
+
+| Command | Effect |
+| --- | --- |
+| `make init` | Create private random secrets once. Keep an existing environment untouched. |
+| `make up` | Check configuration, fetch pinned sources, build and wait for healthy services. |
+| `make smoke` | Create throwaway accounts and data, then exercise the running API. |
+| `make test` | Run setup checks, start the stack and run the API tests. |
+| `make upstream` | Compare the locked data server and schema to upstream, with no deployment changes. |
+| `make logs` | Show recent local logs. Redact private data before sharing. |
+| `make down` | Remove the containers and keep the MySQL volume. |
+
+To create your own **test** account, run the following in a trusted terminal.
+
+```sh
+docker compose exec -T api php /opt/folioport/account.php reader
+```
+
+The output includes a personal API key. Store it privately and send it only as a
+`Zotero-API-Key` header to this local instance. The command creates a new user and
+rejects duplicate names. No public registration or default administrator is provided.
+
+## What is tested
+
+- Version negotiation, plain and compressed schema, key identity and access checks
+- Collection membership, Unicode item creation, incremental changes and self links
+- Cross-user isolation, stale write rejection and deletion records
+
+The tests leave synthetic data in the development volume. Use a separate Compose
+project name and port for an isolated test run. HTTP support here intentionally covers
+only a subset of the upstream API. A passing test does not establish compatibility
+with a complete desktop or mobile sync.
+
+## Design and licensing
+
+See [upstream.lock.json](upstream.lock.json), [source provenance](NOTICE.md) and
+[the AGPLv3 license](LICENSE). The deployment downloads upstream code at build time.
+It does not require a third-party deployment repository. FolioPort is an independent
+project. Zotero is a registered trademark of the Corporation for Digital Scholarship.
+That organization does not sponsor or endorse FolioPort.
