@@ -49,13 +49,34 @@ def local_bridges(project):
     }
 
 
+def validate_shared_loopback(services):
+    """No IPAM allocation. Require the internal listeners to stay inside the shared namespace."""
+    modes = {name: service.get("network_mode") for name, service in services.items()}
+    if modes != {"api": "bridge", "db": "service:api", "redis": "service:api"}:
+        raise ValueError("Unexpected network mode without explicit subnets")
+    db, redis = services["db"], services["redis"]
+    if db.get("ports") or redis.get("ports"):
+        raise ValueError("Internal services cannot publish ports")
+    ports = services["api"].get("ports", [])
+    if len(ports) != 1 or ports[0].get("host_ip") != "127.0.0.1" or ports[0]["target"] != 80:
+        raise ValueError("Only the local HTTP API may be published")
+    if not {"--bind-address=127.0.0.1", "--mysqlx=OFF"}.issubset(db.get("command", [])):
+        raise ValueError("MySQL must listen on loopback only")
+    if redis.get("command", [])[:3] != ["redis-server", "--bind", "127.0.0.1"]:
+        raise ValueError("Redis must listen on loopback only")
+
+
 if __name__ == "__main__":
     config = json.loads(subprocess.check_output(["docker", "compose", "config", "--format", "json"]))
     try:
-        routes = json.loads(subprocess.check_output(["ip", "-j", "-4", "route", "show", "table", "all"]))
-        validate(config["networks"], routes, local_bridges(config["name"]))
+        if config.get("networks"):
+            routes = json.loads(subprocess.check_output(["ip", "-j", "-4", "route", "show", "table", "all"]))
+            validate(config["networks"], routes, local_bridges(config["name"]))
+            print("Compose networks checked against local IPv4 routes")
+        else:
+            validate_shared_loopback(config["services"])
+            print("Using the existing Docker bridge with private loopback services")
     except FileNotFoundError:
         raise SystemExit("Install iproute2 to check network routes before startup")
     except ValueError as error:
         raise SystemExit(f"Network check failed. {error}. Check FP_INGRESS_SUBNET and FP_BACKEND_SUBNET.")
-    print("Compose networks checked against local IPv4 routes")

@@ -6,6 +6,7 @@ import subprocess
 import unittest
 
 from tools.init import initialize
+from tools.check_networks import validate_shared_loopback
 from tools.prepare import read_lock
 
 
@@ -28,6 +29,19 @@ class SetupTest(unittest.TestCase):
             path.write_text(json.dumps(dict(read_lock(), dataserver="master")))
             with self.assertRaises(ValueError):
                 read_lock(path)
+
+    def test_existing_bridge_deployment(self):
+        data = subprocess.check_output([
+            "docker", "compose", "-f", "compose.yaml", "-f", "compose.loopback.yaml",
+            "config", "--format", "json",
+        ], text=True)
+        config = json.loads(data)
+        self.assertFalse(config.get("networks"))
+        services = config["services"]
+        validate_shared_loopback(services)
+        services["redis"]["command"][2] = "0.0.0.0"
+        with self.assertRaises(ValueError):
+            validate_shared_loopback(services)
 
     def test_published_ports(self):
         data = subprocess.check_output(

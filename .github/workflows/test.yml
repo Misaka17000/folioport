@@ -5,6 +5,11 @@ permissions:
 
 jobs:
   metadata:
+    strategy:
+      matrix:
+        compose: [compose.yaml, "compose.yaml:compose.loopback.yaml"]
+    env:
+      COMPOSE_FILE: ${{ matrix.compose }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

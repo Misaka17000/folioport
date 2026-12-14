@@ -23,6 +23,21 @@ Check your campus, office and VPN address plans as well. Remote subnets reached 
 the default gateway may be invisible to a local route check. Use the Make targets
 on the Docker host itself. Direct Compose startup bypasses the route check.
 
+### Reuse the existing Docker bridge
+
+On a trusted Linux host that should avoid creating new bridges, run `make init`
+and add this line to the generated `.env` before `make check`.
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.loopback.yaml
+```
+
+The three services then share a network namespace on the existing default bridge.
+MySQL and Redis listen on loopback in that namespace. Only the API is published
+on the host loopback. Other containers using the default bridge may reach the API.
+Use a recent Compose version supporting `!reset`. Run `make down` before switching
+modes and keep the same secrets and volume.
+
 ## Try it locally
 
 On Linux with iproute2, Docker Engine, Docker Compose v2 or later, Git, GNU Make and Python 3.10+,
