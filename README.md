@@ -6,8 +6,9 @@ containers. It has an independent deployment, account bootstrap and test suite.
 
 [中文说明](README.zh-CN.md) · [架构与实施计划](docs/architecture.md) · [迁移与回滚](docs/migration.md) · [Security](SECURITY.md)
 
-**Early development. Use disposable libraries only.** This build covers metadata sync and the browser login protocol.
-It does not support PDF storage, note HTML cleaning or production migration.
+**Early development. Use disposable libraries only.** Personal libraries support
+browser login, items, PDF and snapshot transfers, full text, notes and annotations.
+See the [client test report](docs/client-checks.md) for tested combinations and limitations.
 Do not connect a working library or reuse a live database volume.
 
 ## Before starting Docker services
@@ -72,6 +73,21 @@ The output includes a personal API key. Store it privately and send it only as a
 `Zotero-API-Key` header to this local instance. The command creates a new user and
 rejects duplicate names. No public registration or default administrator is provided.
 
+## Attachments, full text and notes
+
+The stack still runs three containers. File bytes live in the private `objects` volume.
+The API grants short-lived transfers and verifies the size and MD5 before registration.
+The current limits are 512 MiB per transfer and a default 10 GiB per personal account.
+Full text extracted by clients is compressed in the shard database. Personal-library
+search scans stored text in small batches, with up to 300 matching keys per term.
+This build has no server-side OCR or external search engine.
+
+New volumes initialize automatically. For an existing **FolioPort development** volume,
+back it up and run `make up` followed by `make migrate-storage` once before syncing.
+The migration adds a table for full text. It does not import an older deployment's
+buckets. Back up both MySQL and the objects volume at the same write boundary.
+Deleting items does not reclaim unreferenced file bytes automatically.
+
 ## Local browser sign-in
 
 For an existing local account, choose a separate password of at least 15 characters
@@ -123,6 +139,8 @@ docker compose exec -T api php /opt/folioport/account.php reader revoke KEY_ID
 - Collection membership, Unicode item creation, incremental changes and self links
 - Cross-user isolation, stale write rejection and deletion records
 - Read-only keys, device-specific revocation and access from a second device
+- Both multipart formats, renamed files, archive transfer, wrong-digest rejection and byte ranges
+- Rich notes, text updates, full-text retrieval and search, highlights, underlines, ink and comments
 
 The tests leave synthetic data in the development volume. Use a separate Compose
 project name, port and pair of subnets for a concurrent test run. HTTP support here intentionally covers

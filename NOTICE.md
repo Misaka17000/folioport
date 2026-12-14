@@ -13,15 +13,16 @@ pages, patches or container images.
 
 [The lock file](upstream.lock.json) identifies the exact source revisions.
 [The preparation script](tools/prepare.py) exports Git objects, excluding local
-working files. Local configuration is installed alongside the unmodified upstream
-application. No upstream license is replaced by the license of this repository.
+working files. [The build adapter](api/adapt.php) checks upstream file hashes before
+modifying the attachment controller, storage, full text and note models. It marks
+the modified files and leaves their original copyright and licensing notices in place. No upstream license is replaced by the license of this repository.
 
 | Component | Origin and scope |
 | --- | --- |
 | Data Server | [Source](https://github.com/zotero/dataserver) and [COPYING](https://github.com/zotero/dataserver/blob/master/COPYING). Copyright © Corporation for Digital Scholarship and respective authors. AGPLv3. |
 | Item schema | [Schema](https://github.com/zotero/zotero-schema). Retrieved for the local build. No separate redistribution license is asserted here. |
 | Zend Framework 1 | [Release 1.12.20](https://github.com/zendframework/zf1/tree/release-1.12.20). The library and its LICENSE.txt stay together in the local build. |
-| PHP dependencies | Upstream composer.lock selects the production dependencies. Each package retains its original license. |
+| PHP dependencies | The upstream lock and [the note sanitizer lock](api/notes/composer.lock) select dependencies. Each package retains its original license. |
 
 This repository distributes build instructions. No prebuilt application images
 are published. Before redistributing binaries, review every dependency's terms,

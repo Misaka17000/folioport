@@ -21,3 +21,10 @@ allows inspection of environment variables and volumes.
   private vulnerability reporting if enabled. Otherwise open an issue asking
   for a private contact without technical or personal details.
 - Public issues should contain sanitized steps and synthetic records only.
+
+Attachment upload authorizations are valid for up to an hour. Download URLs expire
+after 60 seconds. Treat the URLs and multipart fields as credentials. The service
+stores private bytes outside the document root and never unpacks client archives.
+The MD5 field is part of the sync protocol. It is not a signature or a trust
+decision about file content. Keep backups of both persistent volumes. Unregistered
+uploads and unreferenced objects can consume disk space, so monitor free space.
