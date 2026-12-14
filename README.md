@@ -6,8 +6,8 @@ containers. It has an independent deployment, account bootstrap and test suite.
 
 [中文说明](README.zh-CN.md) · [架构与实施计划](docs/architecture.md) · [迁移与回滚](docs/migration.md) · [Security](SECURITY.md)
 
-**Early development. Use disposable libraries only.** This build verifies metadata sync.
-It does not support PDF storage, note HTML cleaning, desktop sign-in or production migration.
+**Early development. Use disposable libraries only.** This build covers metadata sync and the browser login protocol.
+It does not support PDF storage, note HTML cleaning or production migration.
 Do not connect a working library or reuse a live database volume.
 
 ## Before starting Docker services
@@ -56,6 +56,30 @@ docker compose exec -T api php /opt/folioport/account.php reader
 The output includes a personal API key. Store it privately and send it only as a
 `Zotero-API-Key` header to this local instance. The command creates a new user and
 rejects duplicate names. No public registration or default administrator is provided.
+
+## Local browser sign-in
+
+For an existing local account, choose a separate password of at least 15 characters
+from a private terminal on the Docker host. The helper prompts without passing
+passwords as arguments. For an older FolioPort development volume, run
+`make migrate-login` once after `make up` first. Fresh volumes include this table.
+
+```sh
+python3 tools/password.py reader
+```
+
+Clients that support a custom endpoint can create a login session using
+`POST /keys/sessions`, open its local login URL, and poll
+`GET /keys/sessions/{token}` for an independent device key. Both the browser and
+client need access to the same loopback URL. Use a new test profile. If the
+Docker host is remote, forward the same loopback port over a trusted tunnel.
+Approve only requests you personally initiated. The session token can retrieve
+the key until expiry, so do not share the login URL. Changing a password leaves
+existing device keys valid. Revoke each unwanted key separately.
+
+The browser flow handles new device grants only. Public enrollment, email recovery,
+editing an existing key through the browser and linking a hosted account are outside
+this build. The HTTP contract is tested separately from running real desktop clients.
 
 ## Manage device keys
 

@@ -8,6 +8,10 @@ allows inspection of environment variables and volumes.
 - Do not publish this deployment on the internet, share real keys, import production
   data or mount existing database directories. The runtime includes legacy Zend
   Framework 1 code and has not undergone a security review.
+- Only authorize browser sessions started by your own client. The session URL
+  is sensitive until expiry. Keep it out of request logs, screenshots and issues.
+  Passwords are stored as Argon2id hashes. Changing a password does not revoke
+  active device keys. The login form requires the exact configured loopback origin.
 - The CLI generates personal keys. Treat output as secret. Never send a key in a
   URL. Use new synthetic accounts for every test.
 - Keep the generated environment private. Regenerating it against an existing

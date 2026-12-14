@@ -177,12 +177,29 @@ class SyncTest(unittest.TestCase):
         item, _ = self.api("GET", items + "/" + created["successful"]["0"]["key"], who=owner)
         self.assertEqual(item["data"]["title"], "Login")
 
+        # Initial personal sync reads used by a desktop client.
+        root = f"/users/{owner['userID']}"
+        self.api("GET", "/keys/current?includeEmails=1", who=device)
+        self.api("GET", root + "/groups?format=versions", who=device)
+        _, setting_headers = self.api("GET", root + "/settings", who=device)
+        self.assertIsNotNone(setting_headers["Last-Modified-Version"])
+        for kind in ("collections", "searches", "items"):
+            self.api("GET", root + f"/{kind}?format=versions", who=device)
+        self.api("GET", root + "/deleted?since=0", who=device)
+        self.api("DELETE", "/keys/current", who=device, status=(204,))
+        self.api("GET", "/keys/current", who=device, status=(403,))
+        self.api("GET", items, who=owner)
+
         other = begin({"userID": account()["userID"]})
         form(other, 409, user=owner["username"], secret=password)
         cancelled = begin({"userID": owner["userID"]})
         self.api("DELETE", "/keys/sessions/" + cancelled, status=(204,))
         form(cancelled, 409, user=owner["username"], secret=password)
         self.api("GET", "/keys/sessions/" + cancelled + "/info", status=(404,))
+        # Pre-existing API keys cannot be elevated through the new-device flow.
+        tied, _ = self.api("POST", "/keys/sessions", who=owner, status=(201,))
+        form(tied["sessionToken"], 409, user=owner["username"], secret=password)
+        self.assertEqual(len(manage(owner["username"], "list")), 1)
         self.api("POST", "/keys/sessions/complete", body={}, status=(404,))
 
     def test_personal_library(self):

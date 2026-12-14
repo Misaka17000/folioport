@@ -16,6 +16,7 @@ jobs:
         run: |
           make down
           make up
+          make migrate-login
           make smoke
       - if: always()
         run: docker compose down

@@ -45,9 +45,8 @@ if ($method === 'POST') {
     }
     $limit = 'folio:login:' . hash('sha256', $_SERVER['REMOTE_ADDR']);
     $attempt = $redis->incr($limit);
-    if ($attempt === 1) {
-        $redis->expire($limit, 300);
-    }
+    // NX also restores an expiry if an earlier request stopped between Redis calls.
+    $redis->expire($limit, 300, 'NX');
     if (!$attempt || $attempt > 10) {
         stopLogin(429, 'Try again in five minutes.');
     }
