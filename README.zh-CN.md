@@ -6,9 +6,17 @@
 
 **只用空库和测试账号。** 目前已验证个人库元数据读写，尚未提供 PDF 存储、笔记 HTML 清理、桌面登录和生产迁移。不要挂载正在使用的数据库或把主力客户端指向这里。
 
+## 启动前检查网络
+
+两个 Docker 网桥使用显式的小子网。默认入口为 `192.168.253.0/28`，内部网络为 `192.168.253.16/28`。先在运行 Docker 的 Linux 主机上执行 `make check`，它只初始化本项目的配置并检查路由与配置，不创建网络或启动容器。
+
+`make up` 和 `make test` 会先检查宿主机的 IPv4 路由。若有冲突，可在 `.env` 中设置 `FP_INGRESS_SUBNET` 和 `FP_BACKEND_SUBNET`，选择两个未使用、互不重叠的 /28 子网，范围限于 `192.168.0.0/16` 或 `10.0.0.0/8`。同机运行第二个项目时，端口和两个网段都要分开。不要直接用 `docker compose up` 跳过检查。
+
+经默认网关访问的远端网络可能没有单独的路由记录。启动前还要对照校园网、办公网和 VPN 的地址规划，避开这些网段。远程 Docker 上下文无法用本地路由表验证。
+
 ## 本机启动
 
-需要 Linux、Docker Engine、Docker Compose v2 或更新版本、Git、GNU Make 和 Python 3.10+。首次构建需要联网。进入仓库根目录运行以下命令。
+需要 Linux、iproute2、Docker Engine、Docker Compose v2 或更新版本、Git、GNU Make 和 Python 3.10+。首次构建需要联网。进入仓库根目录运行以下命令。
 
 ```sh
 make test

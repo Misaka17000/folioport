@@ -10,9 +10,22 @@ containers. It has an independent deployment, account bootstrap and test suite.
 It does not support PDF storage, note HTML cleaning, desktop sign-in or production migration.
 Do not connect a working library or reuse a live database volume.
 
+## Before starting Docker services
+
+Run `make check` on the Linux Docker host. This initializes local settings and
+checks the rendered configuration and local IPv4 routes without creating bridges
+or starting containers. The ingress and internal networks use explicit defaults
+of `192.168.253.0/28` and `192.168.253.16/28`. To override them, set
+`FP_INGRESS_SUBNET` and `FP_BACKEND_SUBNET` in `.env` to two disjoint, unused
+/28 networks within 192.168.0.0/16 or 10.0.0.0/8.
+
+Check your campus, office and VPN address plans as well. Remote subnets reached via
+the default gateway may be invisible to a local route check. Use the Make targets
+on the Docker host itself. Direct Compose startup bypasses the route check.
+
 ## Try it locally
 
-On Linux with Docker Engine, Docker Compose v2 or later, Git, GNU Make and Python 3.10+,
+On Linux with iproute2, Docker Engine, Docker Compose v2 or later, Git, GNU Make and Python 3.10+,
 run the following from the root of a fresh clone. The initial build needs internet access.
 
 ```sh
@@ -51,7 +64,7 @@ rejects duplicate names. No public registration or default administrator is prov
 - Cross-user isolation, stale write rejection and deletion records
 
 The tests leave synthetic data in the development volume. Use a separate Compose
-project name and port for an isolated test run. HTTP support here intentionally covers
+project name, port and pair of subnets for a concurrent test run. HTTP support here intentionally covers
 only a subset of the upstream API. A passing test does not establish compatibility
 with a complete desktop or mobile sync.
 

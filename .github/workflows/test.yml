@@ -15,7 +15,7 @@ jobs:
       - name: Verify second boot against the same database
         run: |
           make down
-          docker compose up --wait -d
+          make up
           make smoke
       - if: always()
         run: docker compose down
