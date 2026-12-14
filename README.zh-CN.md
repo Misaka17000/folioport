@@ -40,10 +40,27 @@ curl -fsS http://127.0.0.1:18791/itemTypes
 docker compose exec -T api php /opt/folioport/account.php reader
 ```
 
+## 分别管理电脑与手机的密钥
+
+每个设备单独签发密钥。同步客户端使用 `write`，只读工具使用 `read`。两者均限个人库，包含笔记权限，不授予群组权限。
+
+```sh
+docker compose exec -T api php /opt/folioport/account.php reader issue Phone write
+docker compose exec -T api php /opt/folioport/account.php reader issue Viewer read
+docker compose exec -T api php /opt/folioport/account.php reader list
+```
+
+列表只显示数字编号、设备名、创建时间和权限。丢失设备后，可将以下命令中的 `KEY_ID` 替换成对应编号。撤销后该密钥永久失效，其他设备仍可继续使用。已下载到设备的数据不会被远程清除。
+
+```sh
+docker compose exec -T api php /opt/folioport/account.php reader revoke KEY_ID
+```
+
 ## 第一阶段验证了什么
 
 - API v3、Schema 版本和 gzip 响应，个人密钥识别。
 - 创建文献、集合归属、中文标题、对象版本、增量读取和删除记录。
+- 同一个人库的多把设备密钥、只读限制、跨账号撤销保护及单设备撤销。
 - 跨账号访问被拒绝，旧版本写入返回 HTTP 412，已保存的修改仍在。
 
 尚未完成桌面端和 Android 端的端到端同步测试。具体支持范围以[验收表](docs/architecture.md)为准。

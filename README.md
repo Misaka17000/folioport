@@ -57,11 +57,33 @@ The output includes a personal API key. Store it privately and send it only as a
 `Zotero-API-Key` header to this local instance. The command creates a new user and
 rejects duplicate names. No public registration or default administrator is provided.
 
+## Manage device keys
+
+The local operator can issue a separate key for each device. Use `write` for sync
+clients and `read` for read-only tools. Both modes cover the personal library,
+including note access. Neither grants access to groups.
+
+```sh
+docker compose exec -T api php /opt/folioport/account.php reader issue Phone write
+docker compose exec -T api php /opt/folioport/account.php reader issue Viewer read
+docker compose exec -T api php /opt/folioport/account.php reader list
+```
+
+The list shows numeric key IDs, labels, creation times and access modes. It omits
+the key values. To disconnect a device, find its ID in the list. Replace
+`KEY_ID` below with that number. Revocation is permanent, and the device
+will need a new key to reconnect. It does not delete data already on the device.
+
+```sh
+docker compose exec -T api php /opt/folioport/account.php reader revoke KEY_ID
+```
+
 ## What is tested
 
 - Version negotiation, plain and compressed schema, key identity and access checks
 - Collection membership, Unicode item creation, incremental changes and self links
 - Cross-user isolation, stale write rejection and deletion records
+- Read-only keys, device-specific revocation and access from a second device
 
 The tests leave synthetic data in the development volume. Use a separate Compose
 project name, port and pair of subnets for a concurrent test run. HTTP support here intentionally covers

@@ -16,9 +16,14 @@ def compose(*args):
     return subprocess.check_output(["docker", "compose", *args], cwd=ROOT, text=True).strip()
 
 
+def manage(*args):
+    return json.loads(compose("exec", "-T", "api", "php", "/opt/folioport/account.php", *args))
+
+
 def account():
     name = "test_" + secrets.token_hex(6)
-    record = json.loads(compose("exec", "-T", "api", "php", "/opt/folioport/account.php", name))
+    record = manage(name)
+    record["username"] = name
     if not record["key"] or not record["userID"]:
         raise ValueError("Account creation failed")
     return record
@@ -77,6 +82,41 @@ class SyncTest(unittest.TestCase):
         result, _ = self.api("POST", root + "/items", who=owner, body=[item])
         members, _ = self.api("GET", root + f"/collections/{collection}/items", who=owner)
         self.assertEqual([entry["key"] for entry in members], [result["successful"]["0"]["key"]])
+
+    def test_device_permissions_and_revocation(self):
+        desktop = account()
+        name = desktop["username"]
+        phone = manage(name, "issue", "手机", "write")
+        reader = manage(name, "issue", "Reader", "read")
+        self.assertTrue(len({device["key"] for device in [desktop, phone, reader]}) == 3)
+
+        listing = manage(name, "list")
+        self.assertEqual(len(listing), 3)
+        for row in listing:
+            self.assertEqual(set(row), {"keyID", "name", "dateAdded", "accessMode"})
+        self.assertEqual({row["name"]: row["accessMode"] for row in listing},
+                         {"FolioPort development": "write", "手机": "write", "Reader": "read"})
+
+        items = f"/users/{desktop['userID']}/items"
+        body = [{"itemType": "book", "title": "One library, two devices"}]
+        created, _ = self.api("POST", items, who=phone, body=body)
+        url = items + "/" + created["successful"]["0"]["key"]
+        for device in [desktop, reader]:
+            item, _ = self.api("GET", url, who=device)
+            self.assertEqual(item["data"]["title"], body[0]["title"])
+        self.api("POST", items, who=reader, body=body, status=(403,))
+
+        other = account()
+        key_id = str(phone["keyID"])
+        with self.assertRaises(subprocess.CalledProcessError):
+            manage(other["username"], "revoke", key_id)
+        self.api("GET", url, who=phone)
+        self.assertEqual(manage(name, "revoke", key_id), {"revoked": phone["keyID"]})
+        self.api("GET", "/keys/current", who=phone, status=(403,))
+        self.api("GET", url, who=phone, status=(403,))
+        self.api("GET", url, who=desktop)
+        self.api("GET", url, who=reader)
+        self.assertEqual(len(manage(name, "list")), 2)
 
     def test_personal_library(self):
         owner = account()
