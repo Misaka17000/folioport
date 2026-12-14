@@ -53,6 +53,13 @@ services:
 volumes:
   mysql:
 networks:
-  ingress: {}
+  # Keep both networks explicit, including when Compose runs without Make.
+  ingress:
+    ipam:
+      config:
+        - subnet: ${FP_INGRESS_SUBNET:-192.168.253.0/28}
   default:
     internal: true
+    ipam:
+      config:
+        - subnet: ${FP_BACKEND_SUBNET:-192.168.253.16/28}

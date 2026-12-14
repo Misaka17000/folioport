@@ -7,7 +7,7 @@ prepare:
 	python3 tools/prepare.py
 
 check: init
-	docker compose config --quiet
+	python3 tools/check_networks.py
 	python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 up: check prepare
