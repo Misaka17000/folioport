@@ -22,7 +22,8 @@ COPY api/php.ini /usr/local/etc/php/conf.d/folioport.ini
 COPY api/site.conf /etc/apache2/sites-available/000-default.conf
 COPY api/config.inc.php api/dbconnect.inc.php ./include/config/
 COPY api/bootstrap.php api/account.php /opt/folioport/
+COPY api/login.php ./htdocs/login.php
 RUN mkdir -p tmp/cache && chown -R www-data:www-data tmp \
  && gzip -kn htdocs/zotero-schema/schema.json \
- && for src in /opt/folioport/*.php include/config/config.inc.php include/config/dbconnect.inc.php; do php -l "$src" || exit 1; done
+ && for src in /opt/folioport/*.php htdocs/login.php include/config/config.inc.php include/config/dbconnect.inc.php; do php -l "$src" || exit 1; done
 CMD ["sh", "-ec", "php /opt/folioport/bootstrap.php && exec apache2-foreground"]

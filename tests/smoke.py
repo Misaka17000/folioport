@@ -2,6 +2,7 @@
 import gzip
 from http.client import HTTPConnection
 from pathlib import Path
+from urllib.parse import urlencode
 import json
 import re
 import secrets
@@ -52,8 +53,9 @@ class SyncTest(unittest.TestCase):
             data = result.read()
             if result.getheader("Content-Encoding") == "gzip":
                 data = gzip.decompress(data)
-            self.assertIn(result.status, status, f"{method} {resource} returned {result.status}")
-            payload = json.loads(data) if result.status == 200 and data else None
+            path = "/keys/sessions" if resource.startswith("/keys/sessions") else resource
+            self.assertIn(result.status, status, f"{method} {path} returned {result.status}")
+            payload = json.loads(data) if result.status in (200, 201) and data else None
             return payload, result.headers
         finally:
             conn.close()
@@ -117,6 +119,71 @@ class SyncTest(unittest.TestCase):
         self.api("GET", url, who=desktop)
         self.api("GET", url, who=reader)
         self.assertEqual(len(manage(name, "list")), 2)
+
+    def test_local_login(self):
+        owner = account()
+        password = secrets.token_urlsafe(32)
+        cmd = ["docker", "compose", "exec", "-T", "api", "php",
+               "/opt/folioport/account.php", owner["username"], "passwd"]
+        subprocess.run(cmd, input=password.encode(), check=True, cwd=ROOT,
+                       stdout=subprocess.DEVNULL)
+        origin = f"http://127.0.0.1:{self.port}"
+
+        def begin(body=None):
+            start, _ = self.api("POST", "/keys/sessions", body=body, status=(201,),
+                                headers={"User-Agent": "Mozilla/5.0 (X11; Linux) Zotero/9"})
+            token = start["sessionToken"]
+            self.assertTrue(start["loginURL"] == origin + "/login?session=" + token)
+            return token
+
+        def form(token, status, *, user=None, secret=None, source=origin):
+            conn = HTTPConnection("127.0.0.1", self.port, timeout=12)
+            try:
+                if user is None:
+                    conn.request("GET", "/login?session=" + token)
+                else:
+                    data = urlencode({"session": token, "username": user, "password": secret})
+                    conn.request("POST", "/login", data,
+                                 {"Origin": source, "Content-Type": "application/x-www-form-urlencoded"})
+                response = conn.getresponse()
+                html = response.read().decode()
+                self.assertEqual(response.status, status)
+                self.assertIn("no-store", response.getheader("Cache-Control", ""))
+                self.assertTrue(password not in html and owner["key"] not in html)
+                return html
+            finally:
+                conn.close()
+
+        token = begin()
+        poll = "/keys/sessions/" + token
+        self.assertTrue('name="session" value="' + token + '"' in form(token, 200))
+        form(token, 403, user=owner["username"], secret=password, source="https://example.invalid")
+        form(token, 401, user=owner["username"], secret="wrong")
+        self.assertEqual(self.api("GET", poll)[0]["status"], "pending")
+        message = form(token, 200, user=owner["username"], secret=password)
+        result, headers = self.api("GET", poll)
+        self.assertIn("no-store", headers.get("Cache-Control", ""))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["username"], owner["username"])
+        self.assertEqual(result["userID"], owner["userID"])
+        self.assertTrue(result["apiKey"] not in message and result["apiKey"] != owner["key"])
+        device = {"key": result["apiKey"]}
+        identity, _ = self.api("GET", "/keys/current", who=device)
+        self.assertTrue(identity["access"]["user"]["write"])
+        form(token, 409, user=owner["username"], secret=password)
+        self.assertEqual(len(manage(owner["username"], "list")), 2)
+        items = f"/users/{owner['userID']}/items"
+        created, _ = self.api("POST", items, who=device, body=[{"itemType": "book", "title": "Login"}])
+        item, _ = self.api("GET", items + "/" + created["successful"]["0"]["key"], who=owner)
+        self.assertEqual(item["data"]["title"], "Login")
+
+        other = begin({"userID": account()["userID"]})
+        form(other, 409, user=owner["username"], secret=password)
+        cancelled = begin({"userID": owner["userID"]})
+        self.api("DELETE", "/keys/sessions/" + cancelled, status=(204,))
+        form(cancelled, 409, user=owner["username"], secret=password)
+        self.api("GET", "/keys/sessions/" + cancelled + "/info", status=(404,))
+        self.api("POST", "/keys/sessions/complete", body={}, status=(404,))
 
     def test_personal_library(self):
         owner = account()

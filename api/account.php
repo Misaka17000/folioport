@@ -9,7 +9,7 @@ $username = $argv[1] ?? '';
 $command = $argv[2] ?? 'create';
 $valid = match ($command) {
     'create' => $argc === 2,
-    'list' => $argc === 3,
+    'list', 'passwd' => $argc === 3,
     'issue' => $argc === 5 && in_array($argv[4], ['read', 'write'], true)
         && preg_match('/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,47}$/uD', $argv[3])
         && trim($argv[3]) === $argv[3],
@@ -18,7 +18,7 @@ $valid = match ($command) {
     default => false,
 };
 if (!$valid || !preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{1,47}$/D', $username)) {
-    fwrite(STDERR, "Usage: account.php USER [list | issue NAME read|write | revoke KEY_ID]\n");
+    fwrite(STDERR, "Usage: account.php USER [list | passwd | issue NAME read|write | revoke KEY_ID]\n");
     exit(2);
 }
 
@@ -35,6 +35,18 @@ function issuePersonalKey(int $id, string $label, bool $write): array {
     return ['userID' => $id, 'keyID' => $key->id, 'key' => $key->key];
 }
 
+if ($command === 'passwd') {
+    // Passwords are never command line arguments. The helper sends raw UTF-8 via stdin.
+    $password = stream_get_contents(STDIN, 1025);
+    if (!is_string($password) || !mb_check_encoding($password, 'UTF-8')
+        || mb_strlen($password) < 15 || strlen($password) > 1024) {
+        fwrite(STDERR, "Use at least 15 characters and no more than 1024 bytes.\n");
+        exit(2);
+    }
+    $hash = password_hash($password, PASSWORD_ARGON2ID);
+    unset($password);
+}
+
 Zotero_DB::beginTransaction();
 try {
     if ($command === 'create') {
@@ -49,7 +61,13 @@ try {
         if (!$id) {
             throw new DomainException('Active account not found.');
         }
-        if ($command === 'issue') {
+        if ($command === 'passwd') {
+            Zotero_DB::query(
+                'INSERT INTO fp_passwords (userID, passwordHash) VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE passwordHash=?', [$id, $hash, $hash]
+            );
+            $result = ['passwordSet' => true];
+        } elseif ($command === 'issue') {
             if (Zotero_Keys::isAutomaticClientKeyName($argv[3])) {
                 throw new DomainException('This name is reserved for automatic client keys.');
             }
