@@ -39,6 +39,25 @@ on the host loopback. Other containers using the default bridge may reach the AP
 Use a recent Compose version supporting `!reset`. Run `make down` before switching
 modes and keep the same secrets and volume.
 
+### Optional private LAN binding
+
+To publish one API port on a private IPv4 interface, use a recent Docker Compose
+with `!override`. Run `make init`, replace the relevant lines in `.env`, then
+run `make check` and `make up` on the Docker host. The following example assumes a trusted LAN.
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.loopback.yaml:compose.lan.yaml
+FP_LAN_IP=192.168.50.10
+FP_CLIENT_CIDR=192.168.50.0/24
+FP_PORT=18791
+```
+
+The configured IP must belong to the host. Apache restricts remote clients to
+the selected subnet. MySQL and Redis stay private. Configure clients to use
+`http://192.168.50.10:18791/` in this example. HTTP exposes credentials to
+network observers. Use an encrypted tunnel or TLS for untrusted networks.
+Run integration tests only on a separate loopback deployment.
+
 ## Try it locally
 
 On Linux with iproute2, Docker Engine, Docker Compose v2 or later, Git, GNU Make and Python 3.10+,
@@ -77,7 +96,12 @@ rejects duplicate names. No public registration or default administrator is prov
 
 The stack still runs three containers. File bytes live in the private `objects` volume.
 The API grants short-lived transfers and verifies the size and MD5 before registration.
-The current limits are 512 MiB per transfer and a default 10 GiB per personal account.
+The limits are 2 GiB per transfer and 100 GiB of registered attachments per
+personal account by default. Replacing a file counts only the change in size.
+Multipart overhead is separate. Leave additional storage for temporary copies.
+On a disposable loopback stack with at least 6 GiB free, run
+`FP_TEST_2GIB=1 python3 tests/large_transfer.py` to exercise a real 2 GiB
+round trip and simulate near-quota writes. The test creates persistent test data.
 Full text extracted by clients is compressed in the shard database. Personal-library
 search scans stored text in small batches, with up to 300 matching keys per term.
 This build has no server-side OCR or external search engine.

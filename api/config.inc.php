@@ -4,9 +4,15 @@ require __DIR__ . '/config.inc.php-sample';
 
 $secret = getenv('FP_SECRET');
 $base = getenv('FP_BASE_URL');
-if (strlen($secret) < 32 || !preg_match('~^http://127\.0\.0\.1:[0-9]{1,5}/$~D', $base)) {
-    throw new RuntimeException('Invalid local development environment');
+$bind = getenv('FP_LAN_IP') ?: '127.0.0.1';
+$ip = filter_var($bind, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
+$origin = parse_url($base);
+$port = $origin['port'] ?? 0;
+if (!$ip || !preg_match('/^(?:127\.0\.0\.1$|10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/D', $ip)
+    || strlen($secret) < 32 || $port < 1 || $port > 65535 || $base !== "http://$ip:$port/") {
+    throw new RuntimeException('Invalid private server address or secret');
 }
+unset($bind, $ip, $origin, $port);
 Z_CONFIG::$TESTING_SITE = Z_CONFIG::$DEV_SITE = false;
 Z_CONFIG::$BASE_URI = Z_CONFIG::$API_BASE_URI = Z_CONFIG::$WWW_BASE_URI = $base;
 Z_CONFIG::$AUTH_SALT = hash_hmac('sha256', 'auth', $secret);

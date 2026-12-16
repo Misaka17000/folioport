@@ -15,7 +15,7 @@ def md5(data):
     return hashlib.md5(data, usedforsecurity=False).hexdigest()
 
 
-class Content(APIBase):
+class ContentBase(APIBase):
     def setUp(self):
         self.new_library()
 
@@ -85,6 +85,16 @@ class Content(APIBase):
         self.request("GET", location, 416, headers={"Range": "bytes=999999999-"})
         self.request("GET", location + "a", 403)
         self.request("GET", f"{self.items}/{key}/file", 404, who=account())
+
+
+class Content(ContentBase):
+    def test_authorization_limits(self):
+        item = self.attachment()
+        limit = 2 * 1024**3
+        meta = dict(filename="large.pdf", filesize=limit, md5=md5(secrets.token_bytes(64)),
+                    mtime=1740000000000)
+        self.form(item, dict(meta, filesize=limit + 1), 413)
+        self.assertIn("uploadKey", self.form(item, meta))
 
     def test_pdf_and_fulltext(self):
         key = self.attachment()

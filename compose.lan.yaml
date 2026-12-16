@@ -1,0 +1,16 @@
+# Opt-in overlay for a trusted private network. Apply after compose.loopback.yaml.
+services:
+  api:
+    ports: !override
+      - "${FP_LAN_IP:?set FP_LAN_IP}:${FP_PORT:-18791}:80"
+    environment:
+      FP_BASE_URL: http://${FP_LAN_IP:?set FP_LAN_IP}:${FP_PORT:-18791}/
+      FP_LAN_IP: ${FP_LAN_IP:?set FP_LAN_IP}
+      FP_CLIENT_CIDR: ${FP_CLIENT_CIDR:?specify the trusted client network}
+    volumes:
+      - ./api/lan.conf:/etc/apache2/conf-enabled/folioport-lan.conf:ro
+    restart: unless-stopped
+  db:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped

@@ -5,7 +5,7 @@ function sourceFile(string $path, string $expected): string {
     if (hash('sha256', $source) !== $expected) {
         throw new RuntimeException("Review upstream changes in $path before applying adapters");
     }
-    return substr_replace($source, "\n// Modified by FolioPort, 2026-12-14: local storage and note handling.\n",
+    return substr_replace($source, "\n// Modified by FolioPort, 2026-12-16: local storage and note handling.\n",
         strpos($source, "\n"), 0);
 }
 
@@ -46,7 +46,7 @@ spliceOnce($s, '$s3Client = Z_Core::$AWS->createS3();' . "\n\t\ttry {\n\t\t\t" .
 $s = checkedReplace('$uploadKey = md5(uniqid(rand(), true));',
     '$uploadKey = bin2hex(random_bytes(16));', $s);
 $s = checkedReplace('name=\"file\"\r\n\r\n', 'name=\"file\"; filename=\"file\"\r\n\r\n', $s);
-$s = checkedReplace('public static $defaultQuota = 300;', 'public static $defaultQuota = 10240;', $s);
+$s = checkedReplace('public static $defaultQuota = 300;', 'public static $defaultQuota = LocalFiles::DEFAULT_QUOTA_MIB;', $s);
 file_put_contents($path, $s);
 
 $path = 'controllers/ItemsController.php';
@@ -58,8 +58,34 @@ $s = checkedReplace('if ($this->fileView || $this->fileViewURL) {',
 $s = checkedReplace('$url = Zotero_Attachments::getTemporaryURL($item);',
     '$url = Zotero_Storage::getDownloadURL($item);', $s);
 $s = checkedReplace('// Reject file if it would put account over quota', <<<'PHP'
-if (!LocalFiles::valid($info)) {
-                    $this->e400("Invalid upload digest or size (maximum 512 MiB)");
+if ($info->size > LocalFiles::MAX_FILE_BYTES) {
+                    $this->e413("File exceeds the 2 GiB transfer limit");
+                }
+                if (!LocalFiles::valid($info)) {
+                    $this->e400("Invalid upload digest or size");
+                }
+PHP, $s);
+// Compare the exact byte count. The upstream rounded MiB value is for display only.
+$s = checkedReplace('if ($requestedMB > $quota) {', <<<'PHP'
+$existing = Zotero_Storage::getLocalFileItemInfo($item);
+                $projected = $usage['total'] - ($existing['size'] ?? 0) + (int)$info->size;
+                if ($projected > $quota * 1048576) {
+PHP, $s);
+// Concurrent upload authorizations can race. Check the trigger-updated byte
+// counter while the shard row is still write-locked in the outer transaction.
+$s = checkedReplace('Zotero_Storage::updateFileItemInfo($item, $storageFileID, $info);', <<<'PHP'
+Zotero_Storage::updateFileItemInfo($item, $storageFileID, $info);
+                if (!$group) {
+                    $limit = Zotero_Storage::getEffectiveUserQuota($this->objectUserID);
+                    $used = Zotero_DB::valueQuery(
+                        "SELECT storageUsage FROM shardLibraries WHERE libraryID=? FOR UPDATE",
+                        $libraryID, Zotero_Shards::getByLibraryID($libraryID)
+                    );
+                    if ($used > $limit * 1048576) {
+                        Zotero_DB::rollback(true);
+                        header("Zotero-Storage-Quota: $limit");
+                        $this->e413("Personal library storage quota exceeded");
+                    }
                 }
 PHP, $s);
 $s = checkedReplace('$localInfo = Zotero_Storage::getLocalFileInfo($info);', <<<'PHP'

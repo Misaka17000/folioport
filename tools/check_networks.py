@@ -1,5 +1,5 @@
 """Refuse implicit allocations and routes that would mask an existing network."""
-from ipaddress import IPv4Network
+from ipaddress import IPv4Address, IPv4Network
 import json
 import subprocess
 
@@ -49,6 +49,26 @@ def local_bridges(project):
     }
 
 
+def validate_api_binding(api):
+    ports = api.get("ports", [])
+    if len(ports) != 1 or ports[0]["target"] != 80:
+        raise ValueError("Only the HTTP API may be published")
+    address = IPv4Address(ports[0].get("host_ip") or "0.0.0.0")
+    if str(address) == "127.0.0.1":
+        return
+    private = (*POOLS, IPv4Network("172.16.0.0/12"))
+    env = api.get("environment", {})
+    clients = IPv4Network(env.get("FP_CLIENT_CIDR") or "0.0.0.0/0")
+    if not any(address in net for net in private) or not any(clients.subnet_of(net) for net in private):
+        raise ValueError("Choose a private IP and a trusted private client subnet")
+    if (env.get("FP_LAN_IP") != str(address)
+            or env.get("FP_BASE_URL") != f"http://{address}:{ports[0]['published']}/"):
+        raise ValueError("The API address must match the explicit LAN binding")
+    if not any(m.get("target") == "/etc/apache2/conf-enabled/folioport-lan.conf" and m.get("read_only")
+               for m in api.get("volumes", [])):
+        raise ValueError("LAN mode requires the Apache client network restriction")
+
+
 def validate_shared_loopback(services):
     """No IPAM allocation. Require the internal listeners to stay inside the shared namespace."""
     modes = {name: service.get("network_mode") for name, service in services.items()}
@@ -57,9 +77,7 @@ def validate_shared_loopback(services):
     db, redis = services["db"], services["redis"]
     if db.get("ports") or redis.get("ports"):
         raise ValueError("Internal services cannot publish ports")
-    ports = services["api"].get("ports", [])
-    if len(ports) != 1 or ports[0].get("host_ip") != "127.0.0.1" or ports[0]["target"] != 80:
-        raise ValueError("Only the local HTTP API may be published")
+    validate_api_binding(services["api"])
     if not {"--bind-address=127.0.0.1", "--mysqlx=OFF"}.issubset(db.get("command", [])):
         raise ValueError("MySQL must listen on loopback only")
     if redis.get("command", [])[:3] != ["redis-server", "--bind", "127.0.0.1"]:

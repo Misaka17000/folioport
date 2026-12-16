@@ -15,7 +15,7 @@ $origin = rtrim(Z_CONFIG::$WWW_BASE_URI, '/');
 $method = $_SERVER['REQUEST_METHOD'];
 if ('http://' . ($_SERVER['HTTP_HOST'] ?? '') !== $origin
     || ($method === 'POST' && ($_SERVER['HTTP_ORIGIN'] ?? '') !== $origin)) {
-    stopLogin(403, 'Open the original login URL on the local server.');
+    stopLogin(403, 'Open the original login URL on this server.');
 }
 if (!in_array($method, ['GET', 'POST'], true)) {
     header('Allow: GET, POST');

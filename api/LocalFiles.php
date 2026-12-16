@@ -3,7 +3,8 @@
 // let clients transfer bytes without forwarding their personal key.
 final class LocalFiles {
     private const ROOT = '/var/lib/folioport';
-    private const LIMIT = 536870912;
+    public const MAX_FILE_BYTES = 2 * 1024 ** 3;
+    public const DEFAULT_QUOTA_MIB = 100 * 1024;
 
     private static function redis(): Redis {
         return Z_Redis::get('default') ?? throw new RuntimeException('Transfer cache unavailable');
@@ -12,7 +13,7 @@ final class LocalFiles {
     public static function valid($info): bool {
         return preg_match('/^[a-f0-9]{32}$/D', $info->hash)
             && (!$info->itemHash || preg_match('/^[a-f0-9]{32}$/D', $info->itemHash))
-            && ctype_digit((string)$info->size) && $info->size <= self::LIMIT;
+            && ctype_digit((string)$info->size) && $info->size <= self::MAX_FILE_BYTES;
     }
 
     private static function path(int $user, string $hash): string {
@@ -64,6 +65,7 @@ final class LocalFiles {
         $info = Zotero_Storage::getUploadInfo($ticket);
         if (!$info || !self::valid($info)) self::finish(403);
         $file = $_FILES['file'] ?? null;
+        if (($file['error'] ?? null) === UPLOAD_ERR_INI_SIZE) self::finish(413);
         if (!$file || $file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
             self::finish(400);
         }

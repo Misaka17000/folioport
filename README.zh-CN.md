@@ -22,6 +22,19 @@ COMPOSE_FILE=compose.yaml:compose.loopback.yaml
 
 经默认网关访问的远端网络可能没有单独的路由记录。启动前还要对照校园网、办公网和 VPN 的地址规划，避开这些网段。远程 Docker 上下文无法用本地路由表验证。
 
+## 可选的局域网部署
+
+单机部署需要供其他设备访问时，使用支持 `!override` 的新版 Docker Compose。先运行 `make init`，在 `.env` 中设置下列参数，再运行 `make check` 和 `make up`。示例假设地址属于可信局域网。
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.loopback.yaml:compose.lan.yaml
+FP_LAN_IP=192.168.50.10
+FP_CLIENT_CIDR=192.168.50.0/24
+FP_PORT=18791
+```
+
+请换成实际的网卡地址和允许访问的客户端网段。此模式复用已有网桥，只发布指定 IPv4 地址上的 API 端口，MySQL、Redis 保持内部访问。示例中客户端填写 `http://192.168.50.10:18791/`。HTTP 不加密密码、设备密钥和资料，不可信网络应使用加密隧道或 TLS。请在独立的回环测试实例运行集成测试。
+
 ## 本机启动
 
 需要 Linux、iproute2、Docker Engine、Docker Compose v2 或更新版本、Git、GNU Make 和 Python 3.10+。首次构建需要联网。进入仓库根目录运行以下命令。
@@ -50,11 +63,13 @@ docker compose exec -T api php /opt/folioport/account.php reader
 
 ## 附件、全文和笔记
 
-仍然只需 API、MySQL、Redis 三个容器。附件按账号分目录写入 `objects` 卷。每次上传先授权，再校验大小和 MD5，登记后才与文献关联。单文件上限 512 MiB，个人库默认配额 10 GiB。下载用短期凭证，支持断点读取。
+仍然只需 API、MySQL、Redis 三个容器。附件按账号分目录写入 `objects` 卷。每次上传先授权，再校验大小和 MD5，登记后才与文献关联。单文件上限 2 GiB，个人库已登记的附件默认配额为 100 GiB。替换文件按新旧文件的大小差额计算用量，需为上传临时文件留出额外磁盘空间。下载用短期凭证，支持断点读取。
 
 全文由客户端提取并上传，压缩后随分片数据库保存。服务端按资料库分批检索正文，每个检索词最多返回 300 个附件键。适合个人库，不含服务端 OCR。笔记通过进程内的 HTML 清理器处理，保留常用编辑器属性，过滤脚本、事件和未支持的样式。
 
 新数据卷自动初始化。已有的 **FolioPort 开发库** 先备份，执行 `make up` 和一次 `make migrate-storage`，再开始同步。迁移只增加全文表，不会导入旧服务的附件。备份时应暂停写入并同时复制数据库和 `objects` 卷，删除条目后不会自动回收无引用文件。
+
+若要验证容量边界，可在至少有 6 GiB 可用空间的临时回环部署中运行 `FP_TEST_2GIB=1 python3 tests/large_transfer.py`。测试会实际上传下载 2 GiB，并在独立临时账号中模拟接近总配额时的写入。测试数据会留在测试卷。
 
 ## 本地账号与浏览器授权
 
